@@ -400,7 +400,7 @@ button,input,select{font:inherit} :focus-visible{outline:2px solid var(--brand);
   <aside class="sidebar" id="sidebar">
     <div class="logo"><div class="logo-mark">≋</div><div><h2>Kaan Luum</h2><span>Punto de venta</span></div></div>
     <nav class="nav">
-      <button class="nav-btn admin-only" data-page="dashboard"><span>Panel</span></button>
+      <button class="nav-btn" data-page="dashboard"><span>Panel</span></button>
       <button class="nav-btn active" data-page="caja"><span>Caja</span></button>
       <button class="nav-btn admin-only" data-page="inventario"><span>Inventario</span></button>
       <button class="nav-btn" data-page="depositos"><span>Depósitos y retiros</span></button>
@@ -412,7 +412,6 @@ button,input,select{font:inherit} :focus-visible{outline:2px solid var(--brand);
         <div id="sidebarTurno">Turno cerrado</div>
       </div>
       <button class="logout" onclick="logout()">Cerrar sesión</button>
-      <button class="logout" id="btnSalir" onclick="pedirSalir()" style="color:#ffd0d0">⏻ Salir / Apagar</button>
     </nav>
   </aside>
   <div class="content">
@@ -425,7 +424,7 @@ button,input,select{font:inherit} :focus-visible{outline:2px solid var(--brand);
       </div>
     </header>
 
-    <section class="page admin-only" id="page-dashboard">
+    <section class="page" id="page-dashboard">
       <div class="page-wrap">
 
         <div class="dash-top">
@@ -1054,7 +1053,7 @@ function applyRole() {
   const isAdmin = session.rol === 'admin';
   document.getElementById('sidebarUser').textContent = session.usuario + (isAdmin ? ' · admin' : ' · cajera');
   document.querySelectorAll('.admin-only').forEach((el) => { el.hidden = !isAdmin; });
-  if (!isAdmin && ['dashboard', 'inventario', 'historial', 'usuarios'].includes(getCurrentPage())) showPage('caja');
+  if (!isAdmin && ['inventario', 'historial', 'usuarios'].includes(getCurrentPage())) showPage('caja');
 }
 
 function toggleSidebar() {
@@ -1154,7 +1153,7 @@ async function cerrarTurno() {
 function showPage(page) {
   if (!session) return;
   const isAdmin = session.rol === 'admin';
-  if (!isAdmin && ['dashboard', 'inventario', 'historial', 'usuarios'].includes(page)) return;
+  if (!isAdmin && ['inventario', 'historial', 'usuarios'].includes(page)) return;
   document.querySelectorAll('.page').forEach((p) => p.classList.remove('active'));
   document.getElementById('page-' + page)?.classList.add('active');
   document.getElementById('appShell')?.classList.toggle('page-caja', page === 'caja');
