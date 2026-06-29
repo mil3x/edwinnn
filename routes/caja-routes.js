@@ -8,7 +8,9 @@ function createCajaRouter(repository, opciones = {}) {
   function disparar(fn) {
     if (!respaldos || !respaldos.enabled) return;
     // Fire-and-forget: no bloqueamos la respuesta HTTP; los errores se loguean.
-    setImmediate(() => { try { fn(); } catch (err) { console.error('[respaldos] hook falló:', err); } });
+    setImmediate(() => {
+      Promise.resolve().then(fn).catch((err) => console.error('[respaldos] hook falló:', err));
+    });
   }
 
   router.post('/login', async (req, res, next) => {

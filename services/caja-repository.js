@@ -1229,6 +1229,7 @@ function createCajaRepository(db) {
     activarUsuario,
     eliminarUsuario,
     listarTickets,
+    backupDb: (destino) => db.backup(destino),
     obtenerInventarioColores,
     recargarStock,
     asignarACaja,

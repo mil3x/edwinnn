@@ -18,6 +18,8 @@ function createApp(dataRepository = repository) {
     repository: dataRepository.caja
   });
 
+  if (respaldos.enabled) respaldos.iniciarRespaldosAutomaticos();
+
   app.use('/api/caja', createCajaRouter(dataRepository.caja, { respaldos }));
 
   app.use(express.static(path.join(__dirname, 'public')));

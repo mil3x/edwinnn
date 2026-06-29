@@ -58,7 +58,8 @@ function escapeHtml(value) {
 function noopService() {
   return {
     enabled: false,
-    respaldarDb: () => {},
+    respaldarDb: () => Promise.resolve(null),
+    iniciarRespaldosAutomaticos: () => {},
     escribirReporteCorte: () => {},
     escribirReporteDiario: () => {}
   };
@@ -300,22 +301,32 @@ function createRespaldos({ dataDir, repository, maxRespaldos = 90 } = {}) {
     }
   }
 
-  function respaldarDb(evento = 'manual') {
+  // Usa la API nativa de SQLite (.backup) para una copia íntegra y consistente
+  // aunque haya escrituras en curso. Mucho más seguro que copiar el archivo.
+  async function respaldarDb(evento = 'manual') {
     try {
-      if (!fs.existsSync(dbFile)) return null;
       const stamp = timestampParaArchivo();
       const destino = path.join(backupDir, `kaan_luum-${stamp}_${evento}.db`);
-      for (const sufijo of ['', '-wal', '-shm']) {
-        const origen = dbFile + sufijo;
-        if (fs.existsSync(origen)) fs.copyFileSync(origen, destino + sufijo);
-      }
-      console.log(`[respaldos] BD copiada a ${destino}`);
+      await repository.backupDb(destino);
+      console.log(`[respaldos] Respaldo guardado: ${destino}`);
       limpiarRespaldos();
       return destino;
     } catch (err) {
       console.error('[respaldos] respaldo .db falló:', err);
       return null;
     }
+  }
+
+  // Respaldo automático periódico: cada 2 horas mientras el sistema corre.
+  // Protege contra fallo de disco a mitad del turno sin necesidad de cerrar turno.
+  function iniciarRespaldosAutomaticos(intervaloMs = 2 * 60 * 60 * 1000) {
+    const horas = (intervaloMs / 3600000).toFixed(0);
+    console.log(`[respaldos] Respaldo automático cada ${horas}h activado`);
+    const timer = setInterval(() => {
+      respaldarDb('auto').catch((err) => console.error('[respaldos] auto falló:', err));
+    }, intervaloMs);
+    if (timer.unref) timer.unref(); // No impide que el proceso cierre si no hay más trabajo
+    return timer;
   }
 
   function escribirReporteCorte(turno) {
@@ -367,6 +378,7 @@ function createRespaldos({ dataDir, repository, maxRespaldos = 90 } = {}) {
     enabled: true,
     dataDir,
     respaldarDb,
+    iniciarRespaldosAutomaticos,
     escribirReporteCorte,
     escribirReporteDiario
   };
