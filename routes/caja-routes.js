@@ -129,6 +129,19 @@ function createCajaRouter(repository, opciones = {}) {
     }
   });
 
+  router.post('/inventario/asignar-caja', async (req, res, next) => {
+    try {
+      const result = await repository.asignarACaja({
+        color: req.body?.color,
+        cantidad: req.body?.cantidad,
+        operador: req.body?.operador
+      });
+      res.status(200).json({ success: true, ...result });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   router.get('/folios/disponibilidad', async (req, res, next) => {
     try {
       const result = await repository.consultarDisponibilidad(req.query?.color);

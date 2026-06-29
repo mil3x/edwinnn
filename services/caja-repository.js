@@ -160,8 +160,33 @@ function ensureCajaSchema(db) {
   `);
   for (const { color } of colors) insertColor.run(color);
 
+  // Migración: sistema de dos niveles (almacén + caja).
+  // Debe correr ANTES del reset de stock_total para que las columnas existan.
+  // stock_almacen = total cargado al almacén físico (admin).
+  // stock_caja    = total traspasado al cajero (para venta diaria).
+  const invCols = new Set(
+    db.prepare('PRAGMA table_info(caja_inventario_color)').all().map((c) => c.name)
+  );
+  if (!invCols.has('stock_almacen')) {
+    db.exec('ALTER TABLE caja_inventario_color ADD COLUMN stock_almacen INTEGER NOT NULL DEFAULT 0');
+    db.exec('UPDATE caja_inventario_color SET stock_almacen = stock_total');
+  }
+  if (!invCols.has('stock_caja')) {
+    db.exec('ALTER TABLE caja_inventario_color ADD COLUMN stock_caja INTEGER NOT NULL DEFAULT 0');
+    db.exec('UPDATE caja_inventario_color SET stock_caja = stock_total');
+  }
   db.exec(`
-    UPDATE caja_inventario_color SET stock_total = 0
+    CREATE TABLE IF NOT EXISTS caja_traspasos_caja (
+      id        INTEGER PRIMARY KEY AUTOINCREMENT,
+      color     TEXT    NOT NULL,
+      cantidad  INTEGER NOT NULL,
+      operador  TEXT,
+      timestamp INTEGER NOT NULL
+    )
+  `);
+
+  db.exec(`
+    UPDATE caja_inventario_color SET stock_total = 0, stock_almacen = 0, stock_caja = 0
     WHERE color NOT IN (SELECT DISTINCT color FROM caja_recargas)
       AND stock_total > 0
       AND (SELECT COUNT(*) FROM caja_brazaletes WHERE caja_brazaletes.color = caja_inventario_color.color) = 0
@@ -364,6 +389,8 @@ function createCajaRepository(db) {
       SELECT
         c.color,
         c.stock_total,
+        c.stock_almacen,
+        c.stock_caja,
         (
           SELECT COUNT(*) FROM caja_brazaletes b WHERE b.color = c.color
         ) AS vendidos,
@@ -375,7 +402,8 @@ function createCajaRepository(db) {
       ORDER BY c.color
     `).all().map((row) => ({
       ...row,
-      disponible: Math.max(0, row.stock_total - row.vendidos)
+      en_almacen: Math.max(0, (row.stock_almacen || 0) - (row.stock_caja || 0)),
+      disponible: Math.max(0, (row.stock_caja || 0) - row.vendidos)
     }));
 
     const ultimasRecargas = db.prepare(`
@@ -413,9 +441,9 @@ function createCajaRepository(db) {
   function parseFolio(raw) {
     const s = String(raw || '').trim();
     if (!s) return null;
-    const m = s.match(/^([A-Za-z]+)-(\d+)$/);
+    const m = /^(.+)-(\d+)$/.exec(s);
     if (!m) return null;
-    return { prefijo: m[1].toUpperCase(), numero: Number(m[2]) };
+    return { prefijo: m[1].trim(), numero: Number(m[2]) };
   }
 
   function recargarStock({ color, folio_inicio, folio_fin, prefijo, operador }) {
@@ -455,8 +483,8 @@ function createCajaRepository(db) {
     if (colisiones > 0) throw domainError(409, `Ya existen ${colisiones} folio(s) en ese rango. Usa un rango diferente.`);
     const timestamp = Date.now();
     db.transaction(() => {
-      db.prepare('UPDATE caja_inventario_color SET stock_total = stock_total + ? WHERE color = ?')
-        .run(n, colorLimpio);
+      db.prepare('UPDATE caja_inventario_color SET stock_total = stock_total + ?, stock_almacen = stock_almacen + ? WHERE color = ?')
+        .run(n, n, colorLimpio);
       const recargaResult = db.prepare(`INSERT INTO caja_recargas (color, folio_inicio, folio_fin, cantidad, operador, timestamp)
                   VALUES (?, ?, ?, ?, ?, ?)`)
         .run(colorLimpio, fi, ff, n, operador || null, timestamp);
@@ -477,6 +505,35 @@ function createCajaRepository(db) {
       }
     })();
     return { color: colorLimpio, agregado: n, folio_inicio: fi, folio_fin: ff, nuevo_stock_total: row.stock_total + n, prefijo: prefijoFinal };
+  }
+
+  // Traspasa brazaletes del almacén físico a la caja del cajero para el turno.
+  function asignarACaja({ color, cantidad, operador }) {
+    const colorLimpio = String(color || '').trim();
+    if (!colorLimpio) throw domainError(400, 'Indica el color.');
+    const n = Math.round(Number(cantidad));
+    if (!Number.isInteger(n) || n <= 0) throw domainError(400, 'La cantidad debe ser un número entero positivo.');
+    const row = db.prepare('SELECT * FROM caja_inventario_color WHERE color = ?').get(colorLimpio);
+    if (!row) throw domainError(404, `El color "${colorLimpio}" no existe en el inventario.`);
+    const enAlmacen = Math.max(0, (row.stock_almacen || 0) - (row.stock_caja || 0));
+    if (n > enAlmacen) {
+      throw domainError(409, `Solo hay ${enAlmacen} brazalete(s) ${colorLimpio} disponibles en almacén.`);
+    }
+    const timestamp = Date.now();
+    db.transaction(() => {
+      db.prepare('UPDATE caja_inventario_color SET stock_caja = stock_caja + ? WHERE color = ?')
+        .run(n, colorLimpio);
+      db.prepare('INSERT INTO caja_traspasos_caja (color, cantidad, operador, timestamp) VALUES (?, ?, ?, ?)')
+        .run(colorLimpio, n, operador || null, timestamp);
+    })();
+    const updated = db.prepare('SELECT * FROM caja_inventario_color WHERE color = ?').get(colorLimpio);
+    return {
+      color: colorLimpio,
+      asignado: n,
+      stock_almacen: updated.stock_almacen,
+      stock_caja: updated.stock_caja,
+      en_almacen: Math.max(0, updated.stock_almacen - updated.stock_caja)
+    };
   }
 
   const abrirTurnoTransaction = db.transaction(({ operador, fondo_inicial, tipo_cambio_usd }) => {
@@ -638,20 +695,23 @@ function createCajaRepository(db) {
     }
 
     for (const group of expanded) {
-      const foliosAlmacen = db.prepare(`
-        SELECT COUNT(*) c FROM almacen_folios WHERE color = ? AND estado = 'disponible'
-      `).get(group.ticket.color_brazalete).c;
-      if (foliosAlmacen >= group.cantidad) continue;
+      // Siempre verificar stock_caja primero — es el límite que controla el admin.
+      // Sin este chequeo, la cajera podría vender todo el almacén sin asignación.
       const inventario = db.prepare(
         'SELECT * FROM caja_inventario_color WHERE color = ?'
       ).get(group.ticket.color_brazalete);
       const emitidos = db.prepare(`
         SELECT COUNT(*) c FROM caja_brazaletes WHERE color = ?
       `).get(group.ticket.color_brazalete).c;
-      const disponible = Math.max(0, (inventario?.stock_total ?? 0) - emitidos);
-      if (disponible < group.cantidad) {
-        throw domainError(409, `Stock insuficiente de brazaletes ${group.ticket.color_brazalete} (${disponible} disp. — pide recarga al admin).`);
+      const disponibleCaja = Math.max(0, (inventario?.stock_caja ?? 0) - emitidos);
+      if (disponibleCaja < group.cantidad) {
+        throw domainError(409, `Stock insuficiente de brazaletes ${group.ticket.color_brazalete} (${disponibleCaja} disp. en caja — pide asignación al admin).`);
       }
+      // Verificación secundaria: confirmar que existen folios físicos disponibles.
+      const foliosAlmacen = db.prepare(`
+        SELECT COUNT(*) c FROM almacen_folios WHERE color = ? AND estado = 'disponible'
+      `).get(group.ticket.color_brazalete).c;
+      if (foliosAlmacen >= group.cantidad) continue;
     }
 
     const pagos = validarPagos(payload.pagos, total, esCortesia, shift.tipo_cambio_usd);
@@ -1171,6 +1231,7 @@ function createCajaRepository(db) {
     listarTickets,
     obtenerInventarioColores,
     recargarStock,
+    asignarACaja,
     consultarDisponibilidad,
     consultarArqueo,
     obtenerTurnoAbierto: getOpenShift,
