@@ -4,7 +4,7 @@
  * Levanta el servidor Express localmente y abre la ventana en modo kiosko.
  */
 
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, globalShortcut } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -140,8 +140,8 @@ function createWindow() {
   };
   load();
 
-  // Deshabilitar atajos que podrían romper el kiosko
   mainWindow.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return;
     const blocked = (input.alt && input.key === 'F4') ||
                     (input.control && input.key === 'w') ||
                     (input.control && input.key === 'r') ||
