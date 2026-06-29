@@ -96,7 +96,10 @@ function createDemoRepository() {
       adentro_ahora: 0
     }),
     obtenerHistorialTurno: async () => [],
-    obtenerCorteDeTurno: async () => ({ turno: fakeShift(), operaciones: {}, por_metodo: {}, brazaletes_por_tipo: [], movimientos_caja: [] })
+    obtenerCorteDeTurno: async () => ({ turno: fakeShift(), operaciones: {}, por_metodo: {}, brazaletes_por_tipo: [], movimientos_caja: [] }),
+
+    getConfig: () => null,
+    setConfig: () => {}
   };
 }
 
