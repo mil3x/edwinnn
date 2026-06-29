@@ -227,6 +227,13 @@ button,input,select{font:inherit} :focus-visible{outline:2px solid var(--brand);
 .declarado-list td.warn{color:var(--warn);font-weight:800}
 .declarado-list td.err{color:var(--danger);font-weight:800}
 @media(max-width:860px){.declarado-panel{grid-template-columns:1fr}}
+.cierre-layout{display:grid;grid-template-columns:auto 210px 1fr;gap:14px;margin-top:12px;align-items:start}
+.cierre-right-col{display:flex;flex-direction:column;gap:8px;margin-top:-38px}
+.cierre-right-col .declarado-list{overflow:visible}
+.cierre-right-col .declarado-list .table{margin-top:0}
+.cierre-right-col .control-field{margin-top:0}
+.cierre-right-col .mini-item{margin-bottom:0}
+@media(max-width:900px){.cierre-layout{grid-template-columns:1fr}}
 
 .depmov-label{display:block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#7a8580;font-weight:800;margin-top:8px;margin-bottom:5px}
 .depmov-toggle{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -393,6 +400,25 @@ button,input,select{font:inherit} :focus-visible{outline:2px solid var(--brand);
       <button class="btn-secondary" style="margin-top:0;flex:1" onclick="cerrarExitModal()">Cancelar</button>
       <button class="btn-primary btn-danger" style="margin-top:0;flex:1" onclick="confirmarSalir()"><span>Salir</span><span>⏻</span></button>
     </div>
+  </div>
+</div>
+
+<div id="corteOpcionesOverlay" class="overlay">
+  <div class="modal" style="max-width:440px">
+    <h2 style="color:var(--brand);margin-bottom:6px">Turno cerrado</h2>
+    <p class="hint" style="margin:0 0 20px">Elige cómo exportar o compartir el reporte del turno.</p>
+    <button class="btn-primary" style="margin:0 0 10px;width:100%" onclick="exportarExcelCorte()"><span>&#128202; Exportar Excel (.csv)</span><span>&#8595;</span></button>
+    <button class="btn-primary" style="margin:0 0 10px;width:100%" onclick="enviarEmailCorte()"><span>&#128231; Enviar por correo</span><span>&#8594;</span></button>
+    <button class="btn-primary" style="margin:0 0 10px;width:100%" onclick="verTicketDigitalCorte()"><span>&#128241; Ticket digital</span><span>&#8594;</span></button>
+    <button class="btn-primary" style="margin:0 0 20px;width:100%" onclick="imprimirCorteTicket()"><span>&#128424; Imprimir ticket f&#237;sico</span><span>&#8594;</span></button>
+    <button class="btn-secondary" style="margin:0;width:100%" onclick="cerrarCorteOpciones()">Continuar sin exportar</button>
+  </div>
+</div>
+
+<div id="ticketDigitalOverlay" class="overlay">
+  <div class="modal" style="max-width:520px;max-height:82vh;overflow-y:auto">
+    <div id="ticketDigitalContent"></div>
+    <button class="btn-secondary" style="margin-top:16px;width:100%" onclick="cerrarTicketDigital()">Cerrar</button>
   </div>
 </div>
 
@@ -627,12 +653,14 @@ button,input,select{font:inherit} :focus-visible{outline:2px solid var(--brand);
 
         <!-- ── Paso 2 · Cierre ───────────────────────────────────────────── -->
         <section id="corteStepCierre" hidden>
-          <div class="card">
-            <span class="eyebrow">Cierre</span><h2>Importes declarados para el cierre de caja</h2>
-            <p class="hint">Elige un método, captura el importe contado con el teclado y oprime ENTER. Efectivo y dólares se comparan contra lo esperado del turno.</p>
+          <div class="card" style="padding:16px 20px">
+            <span class="eyebrow">Cierre</span>
+            <h2 style="font-size:22px;margin-bottom:2px">Importes declarados</h2>
+            <p class="hint" style="margin:0">Elige un método, captura el importe con el teclado y oprime ENTER.</p>
 
-            <div class="declarado-panel">
+            <div class="cierre-layout">
               <div class="declarado-methods" id="declaradoMethods"></div>
+
               <div class="declarado-keypad">
                 <div class="declarado-display" id="declaradoDisplay">0</div>
                 <div class="declarado-keys">
@@ -651,20 +679,19 @@ button,input,select{font:inherit} :focus-visible{outline:2px solid var(--brand);
                 </div>
                 <button type="button" class="key-enter" onclick="declaradoEnter()">ENTER</button>
               </div>
-              <div class="declarado-list" id="declaradoList"></div>
-            </div>
 
-            <div id="corteCierre" style="margin-top:14px"></div>
-            <div class="control-field" style="margin-top:14px">
-              <label for="fondoSiguiente">Fondo a dejar para el siguiente turno (MXN)</label>
-              <input id="fondoSiguiente" type="number" min="0" step="1" placeholder="0" oninput="renderCorteCierre()" />
+              <div class="cierre-right-col">
+                <div class="declarado-list" id="declaradoList"></div>
+                <div id="corteCierre"></div>
+                <div class="mini-item"><span>Efectivo a retirar / entregar al supervisor</span><strong id="efectivoRetirar">—</strong></div>
+                <input id="efectivoContadoMxn" type="hidden" />
+                <input id="efectivoContadoUsd" type="hidden" />
+                <input id="fondoSiguiente" type="hidden" value="0" />
+              </div>
             </div>
-            <div class="mini-item" style="margin-top:10px"><span>Efectivo a retirar / entregar al supervisor</span><strong id="efectivoRetirar">—</strong></div>
-            <input id="efectivoContadoMxn" type="hidden" />
-            <input id="efectivoContadoUsd" type="hidden" />
           </div>
 
-          <div class="corte-actions" style="margin-top:18px">
+          <div class="corte-actions" style="margin-top:14px">
             <button class="btn-secondary" style="margin:0;flex:1" onclick="corteGoTo(1)">← Regresar</button>
             <button class="btn-primary btn-danger" style="margin:0;flex:1" onclick="cerrarTurno()">Cerrar turno</button>
           </div>
@@ -744,6 +771,28 @@ button,input,select{font:inherit} :focus-visible{outline:2px solid var(--brand);
           <span class="eyebrow">Administración</span><h2>Usuarios existentes</h2>
           <button class="btn-primary" id="btnToggleUsersList" onclick="toggleUsersList()"><span>Ver usuarios</span><span id="btnToggleUsersListIcon">▾</span></button>
           <div id="usersList" hidden style="margin-top:14px"></div>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <span class="eyebrow">Notificaciones</span><h2>Configuración de correo</h2>
+          <p class="hint" style="margin-bottom:14px">Al cerrar un turno podrás enviar el reporte por correo con el Excel adjunto. Usa un Gmail con <strong>contraseña de aplicación</strong> (no la contraseña normal de Google).</p>
+          <div class="control-field">
+            <label for="cfgCorreoDesde">Gmail del POS (remitente)</label>
+            <input id="cfgCorreoDesde" type="email" placeholder="kaanluum.pos@gmail.com" />
+          </div>
+          <div class="control-field">
+            <label for="cfgCorreoPassword">Contraseña de aplicación de Google</label>
+            <input id="cfgCorreoPassword" type="password" placeholder="xxxx xxxx xxxx xxxx" autocomplete="new-password" />
+            <p class="hint" id="cfgPasswordHint" style="margin:4px 0 0"></p>
+          </div>
+          <div class="control-field">
+            <label for="cfgCorreoHasta">Correo destino (a quién llega el reporte)</label>
+            <input id="cfgCorreoHasta" type="email" placeholder="jefe@ejemplo.com" />
+          </div>
+          <div style="display:flex;gap:8px;margin-top:4px">
+            <button class="btn-primary" style="flex:1;margin:0" onclick="guardarConfigCorreo()"><span>Guardar</span><span>✓</span></button>
+            <button class="btn-secondary" style="flex:1;margin:0" onclick="probarCorreo()"><span>Probar envío</span><span>→</span></button>
+          </div>
+          <p class="hint-line" id="cfgCorreoHint" style="margin-top:8px"></p>
         </div>
       </div>
     </section>
@@ -1135,6 +1184,11 @@ async function cerrarTurno() {
       method: 'POST',
       body: JSON.stringify({ operador: session.usuario, efectivo_contado: contado })
     });
+    const corteSnap = lastCorte ? Object.assign({}, lastCorte, {
+      _contadoMxn: contado,
+      _contadoUsd: leerContadoUsd(),
+      _fondoSig: Math.max(0, Number(document.getElementById('fondoSiguiente')?.value) || 0)
+    }) : null;
     await printCorte();
     document.getElementById('efectivoContadoMxn').value = '';
     document.getElementById('efectivoContadoUsd').value = '';
@@ -1145,6 +1199,7 @@ async function cerrarTurno() {
     turno = null;
     resetCart();
     await checkShift();
+    if (corteSnap) mostrarCorteOpciones(corteSnap);
   } catch (e) {
     alert(e.message);
   }
@@ -1162,6 +1217,7 @@ function showPage(page) {
   document.getElementById('pageTitle').textContent = titles[page] || 'Kaan Luum';
   if (page === 'corte') { corteStep = 1; renderCorteStep(); }
   if (page === 'depositos') renderDepositos();
+  if (page === 'usuarios') cargarConfigCorreo();
   refreshAll();
 }
 
@@ -2032,27 +2088,20 @@ function renderCorteCierre() {
 
   el.innerHTML =
     '<div class="cierre-grid">' +
-      '<div class="row"><span>Efectivo esperado MXN</span><strong>' + money(esperadoMxn) + '</strong></div>' +
       '<div class="row"><span>Efectivo contado MXN</span><strong>' + money(contadoMxn) + '</strong></div>' +
-      '<div class="row diff"><span>Diferencia MXN</span><strong class="' + diffClass(diffMxn) + '">' + (diffMxn > 0 ? '+' : '') + money(diffMxn) + '</strong></div>' +
-      '<div class="row"><span>Dólares esperados</span><strong>US$ ' + esperadoUsd.toFixed(2) + '</strong></div>' +
       '<div class="row"><span>Dólares contados</span><strong>US$ ' + contadoUsd.toFixed(2) + '</strong></div>' +
-      '<div class="row diff"><span>Diferencia USD</span><strong class="' + diffClass(diffUsd) + '">' + (diffUsd > 0 ? '+' : '') + 'US$ ' + diffUsd.toFixed(2) + '</strong></div>' +
     '</div>';
 
   document.getElementById('efectivoRetirar').textContent = money(retirar);
 
   const listEl = document.getElementById('declaradoList');
   if (listEl) {
-    listEl.innerHTML = '<table class="table"><thead><tr><th>Clave</th><th>Descripción</th><th>Esperado</th><th>Declarado</th><th>Diferencia</th></tr></thead><tbody>' +
+    listEl.innerHTML = '<table class="table"><thead><tr><th>Clave</th><th>Descripción</th><th>Declarado</th></tr></thead><tbody>' +
       DECLARADO_METODOS.map((m) => {
-        const esperado = declaradoEsperado(m.key);
         const declarado = declaradoValues[m.key] || 0;
-        const diff = declarado - esperado;
         const fmt = m.key === 'dolar' ? moneyUsd : money;
         return '<tr' + (m.key === declaradoActivo ? ' style="background:var(--brand-soft)"' : '') + '>' +
-          '<td>' + m.clave + '</td><td>' + paymentLabel(m.key) + '</td><td>' + fmt(esperado) + '</td><td>' + fmt(declarado) +
-          '</td><td class="' + diffClass(diff) + '">' + (diff > 0 ? '+' : '') + fmt(diff) + '</td></tr>';
+          '<td>' + m.clave + '</td><td>' + paymentLabel(m.key) + '</td><td>' + fmt(declarado) + '</td></tr>';
       }).join('') +
     '</tbody></table>';
   }
@@ -2561,6 +2610,55 @@ async function activarUsuario(usuario) {
   }
 }
 
+async function cargarConfigCorreo() {
+  try {
+    const data = await api('/api/caja/config/correo');
+    document.getElementById('cfgCorreoDesde').value = data.desde || '';
+    document.getElementById('cfgCorreoHasta').value = data.hasta || '';
+    const hint = document.getElementById('cfgPasswordHint');
+    hint.textContent = data.tienePassword ? 'Contraseña guardada (déjalo en blanco para no cambiarla).' : 'Sin contraseña guardada aún.';
+  } catch (_) {}
+}
+
+async function guardarConfigCorreo() {
+  const hint = document.getElementById('cfgCorreoHint');
+  hint.textContent = '';
+  const desde = document.getElementById('cfgCorreoDesde').value.trim();
+  const password = document.getElementById('cfgCorreoPassword').value.trim();
+  const hasta = document.getElementById('cfgCorreoHasta').value.trim();
+  if (!desde || !hasta) { hint.textContent = 'Completa el Gmail del POS y el correo destino.'; return; }
+  try {
+    await api('/api/caja/config/correo', {
+      method: 'PUT',
+      body: JSON.stringify({ desde, password, hasta })
+    });
+    hint.textContent = 'Configuración guardada.';
+    document.getElementById('cfgCorreoPassword').value = '';
+    await cargarConfigCorreo();
+  } catch (e) {
+    hint.textContent = 'Error: ' + e.message;
+  }
+}
+
+async function probarCorreo() {
+  const hint = document.getElementById('cfgCorreoHint');
+  hint.textContent = 'Enviando prueba...';
+  try {
+    await api('/api/caja/enviar-corte', {
+      method: 'POST',
+      body: JSON.stringify({
+        turnoId: 'PRUEBA',
+        csv: 'Prueba,de,correo\nKaan,Luum,POS',
+        csvFilename: 'prueba.csv',
+        cuerpo: 'Este es un correo de prueba de Kaan Luum POS.\nSi lo recibes, la configuracion de correo funciona correctamente.'
+      })
+    });
+    hint.textContent = 'Correo de prueba enviado exitosamente.';
+  } catch (e) {
+    hint.textContent = 'Error: ' + e.message;
+  }
+}
+
 async function eliminarUsuario(usuario) {
   if (!confirm('¿Eliminar definitivamente a "' + usuario + '"? Esto no se puede deshacer (sus ventas pasadas quedan registradas igual).')) return;
   try {
@@ -2569,6 +2667,294 @@ async function eliminarUsuario(usuario) {
   } catch (e) {
     alert(e.message);
   }
+}
+
+// ── Modal opciones corte ─────────────────────────────────────────────────────
+
+let _corteExportSnap = null;
+
+function mostrarCorteOpciones(snap) {
+  _corteExportSnap = snap;
+  document.getElementById('corteOpcionesOverlay').classList.add('active');
+}
+
+function cerrarCorteOpciones() {
+  document.getElementById('corteOpcionesOverlay').classList.remove('active');
+  _corteExportSnap = null;
+}
+
+function exportarExcelCorte() {
+  const c = _corteExportSnap;
+  if (!c) return;
+  const t = c.turno;
+  const csv = _buildCsvCorte(c);
+  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'corte-turno-' + t.id + '-' + new Date(t.cerrado_en || Date.now()).toISOString().slice(0, 10) + '.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function _buildCuerpoCorreo(c) {
+  const t = c.turno;
+  const op = c.operaciones || {};
+  const contadoMxn = c._contadoMxn || 0;
+  const contadoUsd = c._contadoUsd || 0;
+  const fondoSig = c._fondoSig || 0;
+  const retirar = Math.max(0, contadoMxn - fondoSig);
+  const metodos = Object.entries(c.por_metodo || {}).filter(([, v]) => v?.conteo).sort((a, b) => b[1].mxn - a[1].mxn);
+  return [
+    'CORTE DE CAJA - KAAN LUUM',
+    'Turno #' + t.id,
+    'Fecha: ' + new Date(t.cerrado_en || Date.now()).toLocaleString('es-MX'),
+    'Operador: ' + t.operador_apertura,
+    '',
+    'OPERACIONES',
+    'Ventas cobradas: ' + (op.ventas_cobradas || 0),
+    'Total cobrado: ' + money(op.monto_cobrado || 0),
+    'Ticket promedio: ' + money(op.ticket_promedio || 0),
+    '',
+    'VENTAS POR METODO',
+    ...metodos.map(([m, d]) =>
+      '  ' + paymentLabel(m) + ' (' + d.conteo + '): ' +
+      (m === 'dolar' ? 'US$ ' + (d.usd || 0).toFixed(2) + ' / ' : '') + money(d.mxn || 0)
+    ),
+    'TOTAL VENTAS: ' + money(c.total_ventas || 0),
+    '',
+    'ARQUEO',
+    'Efectivo contado: ' + money(contadoMxn),
+    'Dolares contados: US$ ' + contadoUsd.toFixed(2),
+    'Efectivo a entregar: ' + money(retirar),
+    '',
+    '---',
+    'Kaan Luum POS'
+  ].join('\n');
+}
+
+function _buildCsvCorte(c) {
+  const t = c.turno;
+  const op = c.operaciones || {};
+  const rows = [
+    ['CORTE DE CAJA - KAAN LUUM'],
+    ['Turno #', t.id],
+    ['Operador apertura', t.operador_apertura],
+    ['Apertura', new Date(t.abierto_en).toLocaleString('es-MX')],
+    ['Cierre', new Date(t.cerrado_en || Date.now()).toLocaleString('es-MX')],
+    ['Tipo cambio USD', Number(t.tipo_cambio_usd) || 0],
+    ['Fondo inicial', t.fondo_inicial || 0],
+    [],
+    ['OPERACIONES'],
+    ['Ventas cobradas', op.ventas_cobradas || 0],
+    ['Total cobrado MXN', op.monto_cobrado || 0],
+    ['Ticket promedio', op.ticket_promedio || 0],
+    [],
+    ['VENTAS POR METODO'],
+    ['Metodo', 'Pagos', 'Importe MXN', 'Importe USD'],
+    ...Object.entries(c.por_metodo || {}).filter(([, v]) => v?.conteo).map(([m, d]) => [
+      paymentLabel(m), d.conteo, d.mxn || 0, d.usd || 0
+    ]),
+    ['TOTAL VENTAS', '', c.total_ventas || 0, ''],
+    [],
+    ['BRAZALETES VENDIDOS'],
+    ['Tipo', 'Color', 'Cantidad', 'Total MXN'],
+    ...(c.brazaletes_por_tipo || []).map((b) => [b.nombre, b.color, b.cantidad, b.total || 0]),
+    [],
+    ['MOVIMIENTOS CAJA'],
+    ['Tipo', 'Concepto', 'Monto MXN'],
+    ...(c.movimientos_caja || []).map((m) => [m.tipo, m.concepto || '', m.monto || 0]),
+    ['Total depositos', '', c.depositos || 0],
+    ['Total retiros', '', -(c.retiros || 0)],
+    [],
+    ['ARQUEO'],
+    ['Efectivo esperado MXN', c.efectivo_esperado || 0],
+    ['Efectivo contado MXN', c._contadoMxn || 0],
+    ['Diferencia MXN', (c._contadoMxn || 0) - (c.efectivo_esperado || 0)],
+    ['USD esperado', c.usd_esperado || 0],
+    ['USD contado', c._contadoUsd || 0],
+    [],
+    ['CIERRE'],
+    ['Fondo siguiente turno', c._fondoSig || 0],
+    ['Efectivo a entregar', Math.max(0, (c._contadoMxn || 0) - (c._fondoSig || 0))]
+  ];
+  return rows.map((row) =>
+    row.map((cell) => {
+      const s = String(cell ?? '');
+      return (s.includes(',') || s.includes('"') || s.includes('\n')) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    }).join(',')
+  ).join('\r\n');
+}
+
+async function enviarEmailCorte() {
+  const c = _corteExportSnap;
+  if (!c) return;
+  const t = c.turno;
+  try {
+    const csvContent = _buildCsvCorte(c);
+    const csvFilename = 'corte-turno-' + t.id + '-' + new Date(t.cerrado_en || Date.now()).toISOString().slice(0, 10) + '.csv';
+    await api('/api/caja/enviar-corte', {
+      method: 'POST',
+      body: JSON.stringify({
+        turnoId: t.id,
+        csv: csvContent,
+        csvFilename,
+        cuerpo: _buildCuerpoCorreo(c)
+      })
+    });
+    alert('Correo enviado correctamente.');
+  } catch (e) {
+    alert('Error al enviar correo: ' + e.message);
+  }
+}
+
+function verTicketDigitalCorte() {
+  const c = _corteExportSnap;
+  if (!c) return;
+  const t = c.turno;
+  const op = c.operaciones || {};
+  const tc = Number(t.tipo_cambio_usd) || 0;
+  const contadoMxn = c._contadoMxn || 0;
+  const contadoUsd = c._contadoUsd || 0;
+  const fondoSig = c._fondoSig || 0;
+  const retirar = Math.max(0, contadoMxn - fondoSig);
+  const diffMxn = contadoMxn - (c.efectivo_esperado || 0);
+  const row = (l, r) =>
+    '<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #eee"><span style="color:#555">' + l + '</span><strong>' + r + '</strong></div>';
+  const sec = (titulo) =>
+    '<div style="font-weight:700;font-size:11px;color:#999;letter-spacing:.08em;margin:14px 0 4px;text-transform:uppercase">' + titulo + '</div>';
+  let html = '<div style="font-family:monospace;font-size:13px">';
+  html += '<div style="text-align:center;padding:14px 0 10px;border-bottom:2px solid #222">';
+  html += '<div style="font-size:20px;font-weight:700">KAAN LUUM</div>';
+  html += '<div style="font-size:12px;color:#777">Laguna de Kaan Luum · Tulum</div>';
+  html += '<div style="font-size:16px;font-weight:700;margin-top:8px">CORTE DE CAJA</div>';
+  html += '<div>Turno #' + t.id + '</div>';
+  html += '<div style="font-size:11px;color:#777">' + new Date(t.cerrado_en || Date.now()).toLocaleString('es-MX') + '</div>';
+  html += '</div>';
+  html += sec('Turno');
+  html += row('Apertura', fmtDate(t.abierto_en));
+  html += row('Operador', t.operador_apertura);
+  html += row('Duracion', fmtDuracion(op.duracion_ms));
+  html += row('Fondo inicial', money(t.fondo_inicial || 0));
+  html += row('Tipo cambio USD', '$' + tc.toFixed(2));
+  html += sec('Operaciones');
+  html += row('Ventas cobradas', String(op.ventas_cobradas || 0));
+  html += row('Total cobrado', money(op.monto_cobrado || 0));
+  html += row('Ticket promedio', money(op.ticket_promedio || 0));
+  if (c.cortesias?.cantidad) html += row('Cortecias', (c.cortesias.cantidad) + ' · ' + money(c.cortesias.valor_comercial || 0));
+  const metodos = Object.entries(c.por_metodo || {}).filter(([, v]) => v?.conteo).sort((a, b) => b[1].mxn - a[1].mxn);
+  if (metodos.length) {
+    html += sec('Ventas por metodo');
+    metodos.forEach(([k, v]) => {
+      const val = k === 'dolar' ? 'US$ ' + (v.usd || 0).toFixed(2) + ' / ' + money(v.mxn) : money(v.mxn);
+      html += row(paymentLabel(k) + ' (' + v.conteo + ')', val);
+    });
+    html += row('TOTAL VENTAS', money(c.total_ventas || 0));
+  }
+  const bz = c.brazaletes_por_tipo || [];
+  if (bz.length) {
+    html += sec('Brazaletes vendidos');
+    bz.forEach((b) => html += row(b.nombre + ' / ' + b.color + ' (' + b.cantidad + ')', money(b.total || 0)));
+  }
+  if ((c.movimientos_caja || []).length) {
+    html += sec('Depositos y retiros');
+    c.movimientos_caja.forEach((m) => html += row((m.tipo === 'deposito' ? '+ ' : '- ') + (m.concepto || m.tipo), (m.tipo === 'deposito' ? '+' : '-') + money(m.monto)));
+    html += row('Total depositos', '+' + money(c.depositos || 0));
+    html += row('Total retiros', '-' + money(c.retiros || 0));
+  }
+  html += sec('Arqueo');
+  html += row('Efectivo esperado', money(c.efectivo_esperado || 0));
+  html += row('Efectivo contado', money(contadoMxn));
+  html += row('Diferencia MXN', (diffMxn >= 0 ? '+' : '') + money(diffMxn));
+  html += row('USD esperado', 'US$ ' + (c.usd_esperado || 0).toFixed(2));
+  html += row('USD contados', 'US$ ' + contadoUsd.toFixed(2));
+  html += sec('Cierre');
+  html += row('Fondo siguiente turno', money(fondoSig));
+  html += row('Efectivo a entregar', money(retirar));
+  html += '<div style="text-align:center;padding:14px 0;border-top:2px solid #222;margin-top:14px;font-size:10px;color:#999">Kaan Luum POS · Fin de turno</div>';
+  html += '</div>';
+  document.getElementById('ticketDigitalContent').innerHTML = html;
+  document.getElementById('ticketDigitalOverlay').classList.add('active');
+}
+
+function cerrarTicketDigital() {
+  document.getElementById('ticketDigitalOverlay').classList.remove('active');
+}
+
+async function imprimirCorteTicket() {
+  const c = _corteExportSnap;
+  if (!c) return;
+  const t = c.turno;
+  const op = c.operaciones || {};
+  const tc = Number(t.tipo_cambio_usd) || 0;
+  const contadoMxn = c._contadoMxn || 0;
+  const contadoUsd = c._contadoUsd || 0;
+  const fondoSig = c._fondoSig || 0;
+  const retirar = Math.max(0, contadoMxn - fondoSig);
+  const diffMxn = contadoMxn - (c.efectivo_esperado || 0);
+  const diffUsd = contadoUsd - (c.usd_esperado || 0);
+  const seccion = (titulo, contenido) =>
+    '<div class="print-line"></div><div style="font-weight:bold;margin-bottom:4px">' + titulo + '</div>' + contenido;
+  const filaPrint = (l, r) => '<div class="print-row"><span>' + l + '</span><span>' + r + '</span></div>';
+  let html = '<div class="print-header"><h1>CORTE DE CAJA</h1><div>LAGUNA KAAN LUUM</div>' +
+    '<div>' + new Date(t.cerrado_en || Date.now()).toLocaleString('es-MX') + '</div>' +
+    '<div>Turno #' + t.id + '</div></div>';
+  html += seccion('TURNO',
+    filaPrint('Apertura:', fmtDate(t.abierto_en)) +
+    filaPrint('Operador:', t.operador_apertura) +
+    filaPrint('Duracion:', fmtDuracion(op.duracion_ms)) +
+    filaPrint('Fondo inicial:', money(t.fondo_inicial || 0)) +
+    filaPrint('Tipo cambio USD:', '$' + tc.toFixed(2))
+  );
+  html += seccion('OPERACIONES',
+    filaPrint('Ventas cobradas:', String(op.ventas_cobradas || 0)) +
+    filaPrint('Total cobrado:', money(op.monto_cobrado || 0)) +
+    filaPrint('Ticket promedio:', money(op.ticket_promedio || 0)) +
+    filaPrint('Cortecias:', (c.cortesias?.cantidad || 0) + ' · ' + money(c.cortesias?.valor_comercial || 0))
+  );
+  const metodos = Object.entries(c.por_metodo || {}).sort((a, b) => b[1].mxn - a[1].mxn);
+  if (metodos.length) {
+    html += seccion('VENTAS POR METODO',
+      metodos.map(([k, v]) =>
+        filaPrint(paymentLabel(k) + ' (' + v.conteo + '):', k === 'dolar' ? 'US$ ' + (v.usd || 0).toFixed(2) + ' / ' + money(v.mxn) : money(v.mxn))
+      ).join('') + filaPrint('TOTAL VENTAS:', money(c.total_ventas || 0))
+    );
+  }
+  const bz = c.brazaletes_por_tipo || [];
+  if (bz.length) {
+    html += seccion('BRAZALETES VENDIDOS',
+      bz.map((b) => filaPrint(b.nombre + ' / ' + b.color + ' (' + b.cantidad + '):', money(b.total))).join('')
+    );
+  }
+  if ((c.movimientos_caja || []).length) {
+    html += seccion('DEPOSITOS / RETIROS',
+      c.movimientos_caja.map((m) =>
+        filaPrint((m.tipo === 'deposito' ? '+ ' : '- ') + (m.concepto || m.tipo) + ':', (m.tipo === 'deposito' ? '+' : '-') + money(m.monto))
+      ).join('') +
+      filaPrint('Total depositos:', '+' + money(c.depositos || 0)) +
+      filaPrint('Total retiros:', '-' + money(c.retiros || 0))
+    );
+  }
+  html += seccion('ARQUEO',
+    filaPrint('Esperado MXN:', money(c.efectivo_esperado || 0)) +
+    filaPrint('Contado MXN:', money(contadoMxn)) +
+    filaPrint('Diferencia MXN:', (diffMxn > 0 ? '+' : '') + money(diffMxn)) +
+    filaPrint('Esperado USD:', 'US$ ' + (c.usd_esperado || 0).toFixed(2)) +
+    filaPrint('Contado USD:', 'US$ ' + contadoUsd.toFixed(2)) +
+    filaPrint('Diferencia USD:', (diffUsd > 0 ? '+' : '') + 'US$ ' + diffUsd.toFixed(2))
+  );
+  html += seccion('CIERRE',
+    filaPrint('Fondo siguiente turno:', money(fondoSig)) +
+    filaPrint('Efectivo a entregar:', money(retirar))
+  );
+  html += '<div class="print-line"></div>' +
+    '<div style="margin-top:18px">Firma cajero: ____________________</div>' +
+    '<div style="margin-top:14px">Firma supervisor: ________________</div>' +
+    '<div style="text-align:center;margin-top:14px;font-size:10px">Fin de turno · Kaan Luum POS</div>';
+  document.getElementById('printTicket').innerHTML = html;
+  await doPrint();
 }
 
 initApp();

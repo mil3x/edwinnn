@@ -270,6 +270,50 @@ function createCajaRouter(repository, opciones = {}) {
     }
   });
 
+  router.get('/config/correo', (req, res, next) => {
+    try {
+      const desde = repository.getConfig('correo_desde') || '';
+      const hasta = repository.getConfig('correo_hasta') || '';
+      const tienePassword = !!(repository.getConfig('correo_password'));
+      res.json({ success: true, desde, hasta, tienePassword });
+    } catch (e) { next(e); }
+  });
+
+  router.put('/config/correo', (req, res, next) => {
+    try {
+      const { desde, password, hasta } = req.body || {};
+      if (desde !== undefined) repository.setConfig('correo_desde', String(desde).trim());
+      if (password !== undefined && String(password).trim() !== '') {
+        repository.setConfig('correo_password', String(password).trim());
+      }
+      if (hasta !== undefined) repository.setConfig('correo_hasta', String(hasta).trim());
+      res.json({ success: true });
+    } catch (e) { next(e); }
+  });
+
+  router.post('/enviar-corte', async (req, res, next) => {
+    try {
+      const { csv, csvFilename, cuerpo, turnoId } = req.body || {};
+      const desde = repository.getConfig('correo_desde');
+      const password = repository.getConfig('correo_password');
+      const hasta = repository.getConfig('correo_hasta');
+      if (!desde || !password || !hasta) {
+        const err = new Error('Configura el correo primero en Usuarios → Configuración de correo.');
+        err.status = 400;
+        throw err;
+      }
+      const { enviarCorreoCorte } = require('../services/mailer');
+      await enviarCorreoCorte({
+        desde, password, hasta,
+        asunto: 'Corte Turno #' + (turnoId || '?') + ' - Laguna Kaan Luum',
+        cuerpo: cuerpo || '',
+        csvContent: csv || '',
+        csvFilename: csvFilename || 'corte.csv'
+      });
+      res.json({ success: true, mensaje: 'Correo enviado a ' + hasta });
+    } catch (e) { next(e); }
+  });
+
   router.get('/dashboard', async (_req, res, next) => {
     try {
       res.json({ success: true, ...(await repository.obtenerDashboard()) });

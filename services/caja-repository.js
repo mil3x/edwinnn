@@ -127,6 +127,11 @@ function ensureCajaSchema(db) {
     CREATE INDEX IF NOT EXISTS idx_almacen_folios_color_numero ON almacen_folios(color, numero);
     CREATE INDEX IF NOT EXISTS idx_almacen_folios_recarga ON almacen_folios(recarga_id);
     CREATE INDEX IF NOT EXISTS idx_almacen_folios_venta ON almacen_folios(venta_id);
+
+    CREATE TABLE IF NOT EXISTS kaan_config (
+      clave TEXT PRIMARY KEY,
+      valor TEXT
+    );
   `);
 
   // Migración: las primeras versiones de este esquema usaban "billete_recibido".
@@ -1219,6 +1224,14 @@ function createCajaRepository(db) {
     };
   }
 
+  function getConfig(clave) {
+    return db.prepare('SELECT valor FROM kaan_config WHERE clave = ?').get(clave)?.valor ?? null;
+  }
+
+  function setConfig(clave, valor) {
+    db.prepare('INSERT OR REPLACE INTO kaan_config(clave, valor) VALUES (?, ?)').run(clave, String(valor ?? ''));
+  }
+
   return {
     login,
     cambiarPin,
@@ -1230,6 +1243,8 @@ function createCajaRepository(db) {
     eliminarUsuario,
     listarTickets,
     backupDb: (destino) => db.backup(destino),
+    getConfig,
+    setConfig,
     obtenerInventarioColores,
     recargarStock,
     asignarACaja,

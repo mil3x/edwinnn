@@ -13,7 +13,8 @@
   "dependencies": {
     "@neondatabase/serverless": "^1.1.0",
     "cors": "^2.8.5",
-    "express": "^4.18.2"
+    "express": "^4.18.2",
+    "nodemailer": "^9.0.1"
   },
   "optionalDependencies": {
     "better-sqlite3": "^12.10.0"
@@ -53,8 +54,18 @@
     ],
     "win": {
       "target": [
-        { "target": "nsis", "arch": ["x64"] },
-        { "target": "portable", "arch": ["x64"] }
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
       "icon": "public/icon.ico",
       "requestedExecutionLevel": "asInvoker"
@@ -73,7 +84,10 @@
       "include": "build/installer.nsh"
     },
     "extraResources": [
-      { "from": "herramientas", "to": "herramientas" }
+      {
+        "from": "herramientas",
+        "to": "herramientas"
+      }
     ],
     "protocols": []
   }
